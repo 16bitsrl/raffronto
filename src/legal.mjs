@@ -35,7 +35,7 @@ export const legal = [
 
 <h2>Chi ci aiuta a offrire il servizio</h2>
 <p><b>Cloudflare</b> ospita il sito sulla sua rete mondiale; le copie cifrate dei link condivisi sono conservate in Europa occidentale. Come ogni servizio di hosting riceve l’indirizzo IP e i dati tecnici delle richieste e li tiene nei suoi registri per pochi giorni, per sicurezza e funzionamento.</p>
-<p>I caratteri della pagina e il programma che legge i PDF arrivano dal nostro sito, non da altri. Anche le app per computer si scaricano dal nostro sito: i file sono pubblicati su GitHub, ma li prende il nostro server, quindi GitHub non riceve il tuo indirizzo IP. All’avvio l’app chiede al nostro sito qual è l’ultima versione e, se vuoi aggiornarla, la scarica da lì: non invia nulla dei tuoi documenti.</p>
+<p>I caratteri della pagina e il programma che legge i PDF arrivano dal nostro sito, non da altri. Anche le app per computer si scaricano dal nostro sito. All’avvio l’app chiede al nostro sito qual è l’ultima versione e, se vuoi aggiornarla, la scarica da lì: non invia nulla dei tuoi documenti.</p>
 <p>Cloudflare può trattare l’indirizzo IP anche fuori dallo Spazio economico europeo. Aderisce al Data Privacy Framework UE-USA, riconosciuto adeguato dalla Commissione europea.</p>
 
 <h2>Cosa resta sul tuo dispositivo</h2>
@@ -66,7 +66,7 @@ export const legal = [
 
 <h2>Who helps us run the service</h2>
 <p><b>Cloudflare</b> hosts the site on its worldwide network; the encrypted copies of shared links are stored in Western Europe. Like any hosting service it receives your IP address and the technical details of each request, and keeps them in its logs for a few days for security and operation.</p>
-<p>The typefaces of the page and the program that reads PDFs come from our own site, not from anyone else. The desktop app is downloaded from our site too: the files are published on GitHub, but our server fetches them from there, so GitHub does not receive your IP address. When it starts, the app asks our site which version is the latest and, if you choose to update, downloads it from there: it sends nothing about your documents.</p>
+<p>The typefaces of the page and the program that reads PDFs come from our own site, not from anyone else. The desktop app is downloaded from our site too. When it starts, the app asks our site which version is the latest and, if you choose to update, downloads it from there: it sends nothing about your documents.</p>
 <p>Cloudflare may process your IP address outside the European Economic Area. It takes part in the EU-US Data Privacy Framework, which the European Commission recognises as adequate.</p>
 
 <h2>What stays on your device</h2>

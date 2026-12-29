@@ -79,7 +79,7 @@ Il link creato punterebbe all'app (`tauri://localhost/#s=…`) e non al sito, e 
 All'avvio l'app chiede a `https://raffronto.app/download/latest.json` qual è l'ultima versione (plugin `updater` di Tauri) e, se ce n'è una più recente, la propone nella schermata iniziale con "Aggiorna" e "Più tardi" (`UPDATE_SCRIPT` in `scripts/prepare-web.mjs`). Senza rete non mostra nulla. Dopo il clic scarica, verifica la firma, installa e riavvia; se nel frattempo è stato aperto un documento aspetta, e propone "Installa e riavvia" quando si torna alla schermata iniziale. Chi ha la 0.1.0 o la 0.1.1 deve scaricare a mano la 0.1.2.
 
 - **Firma degli aggiornamenti** (diversa da quelle di Apple e Windows): la chiave pubblica è in `src-tauri/tauri.conf.json`, la privata in `~/.tauri/raffronto.key` sul Mac che pubblica e nel segreto `TAURI_SIGNING_PRIVATE_KEY` del repository. Se si perde, le app installate non accettano più aggiornamenti: va conservata una copia. `requireSignedVersion` rifiuta anche una versione vecchia spacciata per nuova.
-- **`latest.json`** lo scrive `scripts/update-manifest.mjs` alla pubblicazione, con gli indirizzi del sito: GitHub non riceve l'IP di chi aggiorna.
+- **`latest.json`** lo scrive `scripts/update-manifest.mjs` alla pubblicazione, con gli indirizzi del sito, e resta nella release su GitHub. Le app però ricevono quello del servizio di release di 16bit, che il sito riscrive con i propri indirizzi e con la versione dentro (`/download/<versione>/<file>`): una versione va quindi caricata anche lì, altrimenti le app non la vedono.
 - I file firmati per gli aggiornamenti si creano solo con `--config src-tauri/updater.conf.json` (lo fanno il rilascio e GitHub): `npm run build` funziona anche senza la chiave.
 - Prova: `npm run check-update`, con una chiave usa e getta e copie dell'app in una cartella temporanea.
 
@@ -95,19 +95,19 @@ Come funziona: solo nell'app di sviluppo (mai in quella di release) la console d
 
 ## Build su GitHub e download
 
-Download per gli utenti: https://raffronto.app/scarica (in inglese `/en/download`), che propone il file giusto per il sistema di chi visita; tutte le release su https://github.com/16bitsrl/raffronto/releases/latest. Il job `publish` carica anche copie dei file con nomi fissi senza versione (`Raffronto-mac-arm64.dmg`, `Raffronto-mac-x64.dmg`, `Raffronto-windows-x64-setup.exe`, `Raffronto-windows-x64.msi`, `Raffronto-windows-arm64-setup.exe`, `Raffronto-linux-x64.AppImage`, `Raffronto-linux-x64.deb`, `Raffronto-linux-arm64.AppImage`, `Raffronto-linux-arm64.deb`), così la pagina punta sempre a `releases/latest/download/<nome>`; se ne manca uno la release non viene pubblicata.
+Download per gli utenti: https://raffronto.app/scarica (in inglese `/en/download`), che propone il file giusto per il sistema di chi visita; tutte le release su https://github.com/16bitsrl/raffronto/releases/latest. Il job `publish` carica anche copie dei file con nomi fissi senza versione (`Raffronto-mac-arm64.dmg`, `Raffronto-mac-x64.dmg`, `Raffronto-windows-x64-setup.exe`, `Raffronto-windows-x64.msi`, `Raffronto-windows-arm64-setup.exe`, `Raffronto-linux-x64.AppImage`, `Raffronto-linux-x64.deb`, `Raffronto-linux-arm64.AppImage`, `Raffronto-linux-arm64.deb`): sono gli stessi nomi da usare nel servizio di release, da cui il sito prende i file (`/download/<nome>`); se ne manca uno la release non viene pubblicata.
 
 `.github/workflows/desktop.yml` (GitHub Actions, `tauri-apps/tauri-action@v1`) costruisce l'app per Windows e Linux; i file per Mac li prepara `npm run release` su un Mac:
 
 | Sistema | Macchina | File |
 | --- | --- | --- |
-| macOS Apple Silicon e Intel | il Mac di chi pubblica | `.dmg`, `.app.tar.gz` (aggiornamenti) |
+| macOS Apple Silicon e Intel | il Mac di chi pubblica | `.dmg`, `.app.tar.gz` (aggiornamenti), ognuno con il suo `.sig` |
 | Windows x64 | `windows-latest`, `x86_64-pc-windows-msvc` | `.msi`, `-setup.exe` (NSIS) |
 | Windows ARM64 | `windows-latest`, `aarch64-pc-windows-msvc` | solo `-setup.exe` (WiX non crea MSI per ARM64) |
 | Linux x64 | `ubuntu-22.04` | AppImage, `.deb` |
 | Linux ARM64 | `ubuntu-24.04-arm` | AppImage, `.deb` |
 
-- **Rilascio:** si aggiorna `version` in `src-tauri/tauri.conf.json`, `package.json` e `Cargo.toml`, si aggiunge la sezione della versione in `CHANGELOG.md` (diventa il testo della release), si fa commit e push, poi dalla cartella `desktop/` `APPLE_API_KEY=<id> APPLE_API_ISSUER=<issuer> npm run release` (con `-- --dry-run` si ferma prima di toccare GitHub). Lo script compila, firma e notarizza i file per Mac, crea la release in bozza e invia il tag; GitHub aggiunge Windows e Linux, scrive `latest.json` e pubblica solo se c'è tutto.
+- **Rilascio:** si aggiorna `version` in `src-tauri/tauri.conf.json`, `package.json` e `Cargo.toml`, si aggiunge la sezione della versione in `CHANGELOG.md` (diventa il testo della release), si fa commit e push, poi dalla cartella `desktop/` `APPLE_API_KEY=<id> APPLE_API_ISSUER=<issuer> npm run release` (con `-- --dry-run` si ferma prima di toccare GitHub). Lo script compila, firma e notarizza i file per Mac, firma anche i `.dmg` con la chiave degli aggiornamenti (li richiede il servizio di release; prova: `node ../tests/release-signatures.mjs`), crea la release in bozza e invia il tag; GitHub aggiunge Windows e Linux, scrive `latest.json` e pubblica solo se c'è tutto.
 - **Prova senza rilascio:** Actions > Desktop > Run workflow. I file restano come artefatti dell'esecuzione (anche nei rilasci).
 - La pagina si genera dalla radice del repository (`scripts/build.mjs`, `src/`) con Node 22; pdf.js e i font vengono da `npm ci` nella radice, la CLI di Tauri da `npm ci` in `desktop/`.
 - Linux ARM64 è costruito su Ubuntu 24.04: l'AppImage richiede una glibc almeno di quella versione (per sistemi più vecchi si può passare a `ubuntu-22.04-arm`).

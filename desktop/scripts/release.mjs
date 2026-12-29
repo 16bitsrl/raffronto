@@ -2,7 +2,8 @@
 // certificate: the Mac files are signed and notarized here, so neither the certificate nor the Apple key ever leave it.
 // GitHub Actions (.github/workflows/desktop.yml) then builds Windows and Linux and publishes the release.
 //   1. checks: committed and pushed, same version everywhere, notes in CHANGELOG.md, tag not used yet
-//   2. builds, signs and notarizes the app and the .dmg for Apple chips and Intel, and checks them as macOS does
+//   2. builds, signs and notarizes the app and the .dmg for Apple chips and Intel, checks them as macOS does, and signs
+//      the .dmg with the key of the updates too
 //   3. draft release on GitHub with the notes and the Mac files, then the tag, which starts the workflow
 // Usage: node scripts/release.mjs [--dry-run]   (from desktop/; --dry-run stops before anything goes to GitHub)
 // Environment: APPLE_API_KEY (key id) and APPLE_API_ISSUER of an App Store Connect key, with its .p8 in
@@ -59,7 +60,9 @@ for (const [target, name] of [['aarch64-apple-darwin', 'aarch64'], ['x86_64-appl
   run('xcrun', 'stapler', 'validate', app);
   run('spctl', '-a', '-vv', '-t', 'exec', app);
   run('spctl', '-a', '-vv', '-t', 'open', '--context', 'context:primary-signature', dmg);
-  files.push(dmg);
+  // the release service wants a signature on every file; last, because notarizing changes the .dmg
+  run('npx', 'tauri', 'signer', 'sign', '--app-version', version, dmg);
+  files.push(dmg, dmg + '.sig');
   for (const end of ['', '.sig']) {
     const to = join(out, `Raffronto_${version}_${name}.app.tar.gz${end}`);
     copyFileSync(join(bundle, 'macos/Raffronto.app.tar.gz' + end), to);

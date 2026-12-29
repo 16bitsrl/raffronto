@@ -3,8 +3,9 @@
 # the other versions of that system right under it, the note on the first launch, and every file in a list. Phones,
 # tablets and unknown systems get the list and a line saying the web app works in the browser. Every link points
 # to /download/<fixed name> on the site itself, where the Worker (cloudflare/src/index.ts) serves the file of the latest
-# GitHub release: checked on the given URL when it is not the local Herd site, and locally on the Worker run by
-# `cf dev` (port 8799), comparing sizes with the release on GitHub. Each system is a separate browser context with its own
+# version, taken from 16bit's release service: on the given URL when it is not the local Herd site, comparing the files
+# with the release on GitHub; locally with tests/download-service.mjs (stand-in for the service), together with the
+# signatures of the release files (tests/release-signatures.mjs). Each system is a separate browser context with its own
 # user agent; navigator.userAgentData and the WebGL renderer (what Safari and Firefox on a Mac leave to tell
 # Apple chips from Intel) are set before the page runs, as that browser would report them.
 # Usage: tests/download.sh   (called by tests/e2e.sh; URL= to run it on another copy of the site)
@@ -66,6 +67,7 @@ playwright-cli -s=$S close >/dev/null
 # the files themselves, as the Worker serves them: the right size (the one of the asset in the latest GitHub release),
 # downloaded as an attachment with its type; the small .deb byte for byte; unknown names are not found
 ROOT=${0:A:h:h}
+setopt extendedglob
 files() { # base
   local base=$1 bad='' assets name size type got tmp
   assets=$(curl -s https://api.github.com/repos/16bitsrl/raffronto/releases/latest | uv run -q python -c 'import json,sys; [print(a["name"], a["size"], a.get("digest") or "") for a in json.load(sys.stdin)["assets"] if a["name"].startswith("Raffronto-")]')
@@ -82,6 +84,9 @@ files() { # base
   [[ $got == "200 $(print -r -- $assets | awk -v n=$name '$1 == n { print $2 }') application/vnd.debian.binary-package" ]] || bad+=" GET $name: $got;"
   [[ "sha256:$(shasum -a 256 $tmp | cut -d' ' -f1)" == $(print -r -- $assets | awk -v n=$name '$1 == n { print $3 }') ]] || bad+=" GET $name: contenuto diverso;"
   rm -f $tmp
+  # the addresses given to the installed apps carry the version, and work
+  got=$(curl -s "$base/download/latest.json" | uv run -q python -c 'import json,sys; d=json.load(sys.stdin); print(*{u["url"].rsplit("/", 1)[0] for u in d["platforms"].values()}, d["platforms"]["linux-x86_64-deb"]["url"])')
+  [[ $got == (#b)"$base/download/"([0-9.]##)" "* && $(curl -sI -o /dev/null -w '%{http_code}' "$base/download/$match[1]/Raffronto-linux-x64.deb") == 200 ]] || bad+=" latest.json: $got;"
   for name in Raffronto-other.dmg Raffronto-mac-arm64.dmg.sig ''; do
     got=$(curl -s -o /dev/null -w '%{http_code}' "$base/download/$name")
     [[ $got == 404 ]] || bad+=" $name → $got;"
@@ -89,14 +94,10 @@ files() { # base
   if [[ -z $bad ]]; then echo "ok   i file arrivano dal sito, uguali a quelli della release su GitHub, gli altri nomi non esistono ($base)"; else echo "FAIL file ($base):$bad"; fail=1; fi
 }
 if [[ $URL == http://diff-tracker.test/ ]]; then
-  CF=http://localhost:8799 DEV=''
-  if ! curl -s -o /dev/null $CF/; then
-    (cd $ROOT/cloudflare && node scripts/sync.mjs >/dev/null && npx cf dev --port 8799 > /tmp/raffronto-cf-dev.log 2>&1) &
-    DEV=$!
-    for i in {1..60}; do curl -s -o /dev/null $CF/ && break; sleep 1; done
-  fi
-  files $CF
-  [[ -n $DEV ]] && pkill -f "cf dev --port 8799" && pkill -f "wrangler.*8799"
+  # side by side: neither touches the storage or the ports of the other
+  node $ROOT/tests/release-signatures.mjs & SIGNATURES=$!
+  node $ROOT/tests/download-service.mjs || fail=1
+  wait $SIGNATURES || fail=1
 else
   files $BASE
 fi
