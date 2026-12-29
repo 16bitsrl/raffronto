@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Raffronto",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "identifier": "cloud.16bit.raffronto",
   "build": {
     "frontendDist": "../dist",
@@ -9,6 +9,7 @@
     "beforeBuildCommand": "node scripts/prepare-web.mjs"
   },
   "app": {
+    "withGlobalTauri": true,
     "windows": [
       {
         "label": "main",
@@ -44,6 +45,13 @@
     ],
     "macOS": {
       "minimumSystemVersion": "11.0"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDFGQTZFREJDRDVFRURDOUIKUldTYjNPN1Z2TzJtSDM5dWRxKzhWNytCakcwTlZtOHRIejZjc0dFWmoyVFVEQzVKeTRCN3F5cGQK",
+      "endpoints": ["https://raffronto.app/download/latest.json"],
+      "requireSignedVersion": true
     }
   }
 }

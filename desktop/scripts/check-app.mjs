@@ -3,53 +3,23 @@
 // inside the page through that port, and the results come back through the page console.
 // Files reach the page as a drop event (the native file panel and a real drag need a person).
 // Usage: node scripts/check-app.mjs [--print]   (--print also opens the print panel and waits for a person to save or cancel)
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { readFileSync, existsSync, mkdirSync, writeFileSync, renameSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import net from 'node:net';
+import { drive, check, finish, sleep } from './app-driver.mjs';
 
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const fixtures = resolve(desktop, '../tests/fixtures');
 const bin = join(desktop, 'src-tauri/target/debug/raffronto');
 const out = process.env.OUT ?? '/tmp/raffronto-desktop';
-const port = 47000 + Math.floor(Math.random() * 900);
 const withPrint = process.argv.includes('--print');
 mkdirSync(out, { recursive: true });
 if (!existsSync(bin)) { console.error('Build first: cd src-tauri && cargo build'); process.exit(1); }
 
 const downloadedBefore = existsSync(join(homedir(), 'Downloads', 'regulation-v2 - con revisioni.docx'));
-const app = spawn(bin, [], { env: { ...process.env, RAFFRONTO_DEBUG_PORT: String(port) } });
-const pageErrors = [], waiting = new Map();
-let buffer = '';
-app.stderr.on('data', chunk => {
-  buffer += chunk;
-  let i;
-  while ((i = buffer.indexOf('\n')) >= 0) {
-    const line = buffer.slice(0, i); buffer = buffer.slice(i + 1);
-    const m = /^\[page log\] __R (\d+) (.*)$/.exec(line);
-    if (m) { waiting.get(+m[1])?.(JSON.parse(m[2])); continue; }
-    if (/^\[page error\]/.test(line)) pageErrors.push(line);
-    if (process.env.VERBOSE || /^\[page (error|warn)\]/.test(line)) console.log('   ' + line);
-  }
-});
-
-let seq = 0;
-function page(body, timeout = 60e3) {
-  const id = ++seq;
-  const js = `//raffronto-debug\n(async () => { let r; try { r = await (async () => { ${body} })(); } catch (e) { r = { error: String(e) + (e && e.stack ? " @ " + e.stack : "") }; }
-    console.log('__R ${id} ' + JSON.stringify(r === undefined ? null : r)); })();`;
-  return new Promise((ok, fail) => {
-    const t = setTimeout(() => { waiting.delete(id); fail(new Error('timeout: ' + body.slice(0, 80))); }, timeout);
-    waiting.set(id, r => { clearTimeout(t); waiting.delete(id); ok(r); });
-    const s = net.connect(port, '127.0.0.1', () => s.end(js));
-    s.on('error', e => { clearTimeout(t); fail(e); });
-  });
-}
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-const results = [];
-function check(name, ok, detail = '') { results.push(ok); console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${detail ? ': ' + detail : ''}`); }
+const { app, page, pageErrors, ready, stop } = drive(bin);
 
 // helpers defined once in the page
 const HELPERS = `
@@ -75,7 +45,7 @@ async function compare(a, b) {
 }
 
 try {
-  for (let i = 0; i < 100; i++) { try { await page('return 1', 500); break; } catch { await sleep(200); } }
+  await ready();
   await page(HELPERS);
 
   const env = await page(`return { href: location.href, secure: isSecureContext, sans: document.fonts.check('16px "Instrument Sans"'), serif: document.fonts.check('16px "Instrument Serif"'), share: !document.querySelector('#shareBtn') || document.querySelector('#shareBtn').hidden };`);
@@ -139,7 +109,6 @@ try {
 } catch (e) {
   check('esecuzione', false, String(e));
 } finally {
-  app.kill();
+  stop();
 }
-console.log(results.every(Boolean) ? '\nTutto OK' : `\n${results.filter(r => !r).length} controlli falliti`);
-process.exit(results.every(Boolean) ? 0 : 1);
+finish();

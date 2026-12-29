@@ -19,9 +19,11 @@ npm run build            # app e installatore: src-tauri/target/release/bundle/
 npm run prepare-web      # solo la preparazione della pagina in dist/ (la fanno già dev e build)
 npm run icons            # rigenera le icone dal marchio
 node scripts/check-app.mjs [--print]   # prova l'app di sviluppo sui documenti di tests/fixtures
+npm run check-update     # prova l'aggiornamento automatico dall'inizio alla fine (solo macOS)
+npm run release          # pubblica una nuova versione (vedi "Rilascio")
 ```
 
-Risultato di `npm run build` su macOS (Apple Silicon): `src-tauri/target/release/bundle/macos/Raffronto.app` (circa 9 MB) e `bundle/dmg/Raffronto_0.1.1_aarch64.dmg` (circa 3,5 MB). Per un'app Intel: `npx tauri build --target x86_64-apple-darwin`; per una universale: `rustup target add x86_64-apple-darwin` e `npx tauri build --target universal-apple-darwin`.
+Risultato di `npm run build` su macOS (Apple Silicon): `src-tauri/target/release/bundle/macos/Raffronto.app` (circa 9 MB) e `bundle/dmg/Raffronto_0.1.2_aarch64.dmg` (circa 3,5 MB). Per un'app Intel: `npx tauri build --target x86_64-apple-darwin`; per una universale: `rustup target add x86_64-apple-darwin` e `npx tauri build --target universal-apple-darwin`.
 
 ## Come si aggiorna la pagina
 
@@ -72,6 +74,15 @@ Provato il 30/10/2026 su macOS 26.7 (Apple Silicon), app di sviluppo e app di re
 
 Il link creato punterebbe all'app (`tauri://localhost/#s=…`) e non al sito, e chi lo riceve lo apre comunque nel browser. L'API del sito (`cloudflare/src/index.ts`) accetta già richieste da un'altra origine: per abilitare la condivisione resterebbe da indicare nell'app l'indirizzo dell'API e fissare al sito la base del link. Rimandato finché non serve davvero.
 
+## Aggiornamenti
+
+All'avvio l'app chiede a `https://raffronto.app/download/latest.json` qual è l'ultima versione (plugin `updater` di Tauri) e, se ce n'è una più recente, la propone nella schermata iniziale con "Aggiorna" e "Più tardi" (`UPDATE_SCRIPT` in `scripts/prepare-web.mjs`). Senza rete non mostra nulla. Dopo il clic scarica, verifica la firma, installa e riavvia; se nel frattempo è stato aperto un documento aspetta, e propone "Installa e riavvia" quando si torna alla schermata iniziale. Chi ha la 0.1.0 o la 0.1.1 deve scaricare a mano la 0.1.2.
+
+- **Firma degli aggiornamenti** (diversa da quelle di Apple e Windows): la chiave pubblica è in `src-tauri/tauri.conf.json`, la privata in `~/.tauri/raffronto.key` sul Mac che pubblica e nel segreto `TAURI_SIGNING_PRIVATE_KEY` del repository. Se si perde, le app installate non accettano più aggiornamenti: va conservata una copia. `requireSignedVersion` rifiuta anche una versione vecchia spacciata per nuova.
+- **`latest.json`** lo scrive `scripts/update-manifest.mjs` alla pubblicazione, con gli indirizzi del sito: GitHub non riceve l'IP di chi aggiorna.
+- I file firmati per gli aggiornamenti si creano solo con `--config src-tauri/updater.conf.json` (lo fanno il rilascio e GitHub): `npm run build` funziona anche senza la chiave.
+- Prova: `npm run check-update`, con una chiave usa e getta e copie dell'app in una cartella temporanea.
+
 ## Avvisi di licenza
 
 L'app include `THIRD-PARTY-LICENSES.txt` (su macOS in `Raffronto.app/Contents/Resources/`) con le licenze delle librerie Rust, di pdf.js e dei caratteri. Lo genera `scripts/licenses.mjs`, chiamato da `prepare-web.mjs` a ogni build, per la piattaforma che si sta costruendo; se una libreria non ha un testo di licenza la build si ferma. Test: `../tests/licenses.sh [app costruita]`.
@@ -80,35 +91,31 @@ L'app include `THIRD-PARTY-LICENSES.txt` (su macOS in `Raffronto.app/Contents/Re
 
 `node scripts/check-app.mjs` avvia l'app di sviluppo (`src-tauri/target/debug/raffronto`, da costruire prima con `cd src-tauri && cargo build` o `npm run dev`), carica i documenti sintetici di `../tests/fixtures` con un evento di rilascio dentro la pagina e controlla: font e pdf.js locali, nessuna risorsa dalla rete, regolamento v1 / v2 con 55 differenze, contratto PDF con 2, condivisione nascosta, "Scarica in Word" (il file viene spostato da Download in `/tmp/raffronto-desktop`, o `OUT=`, e controllato con `tests/check_tracked.py`), nessun errore nella pagina. Con `--print` apre anche "Scarica PDF > Affiancati" e aspetta che una persona salvi il PDF o annulli nel pannello di stampa.
 
-Come funziona: solo nell'app di sviluppo (mai in quella di release) la console della pagina viene scritta nel terminale e, con la variabile `RAFFRONTO_DEBUG_PORT`, l'app esegue gli script ricevuti su quella porta locale (`src-tauri/src/debug.rs`). Il pannello di selezione dei file, il pannello di stampa e un trascinamento vero dal Finder richiedono mouse e tastiera reali: vanno provati a mano. La finestra dell'app deve restare visibile durante la prova: se è coperta da altre finestre WebKit sospende la pagina (`document.visibilityState` "hidden", niente `requestAnimationFrame`) e i controlli restano fermi su "Leggo i documenti…".
+Come funziona: solo nell'app di sviluppo (mai in quella di release) la console della pagina viene scritta nel terminale e, con la variabile `RAFFRONTO_DEBUG_PORT`, l'app esegue gli script ricevuti su quella porta locale (`src-tauri/src/debug.rs`). Durante la prova l'app resta dietro alle altre finestre e non prende mai il primo piano. Il pannello di selezione dei file, il pannello di stampa e un trascinamento vero dal Finder richiedono mouse e tastiera reali: vanno provati a mano.
 
 ## Build su GitHub e download
 
 Download per gli utenti: https://raffronto.app/scarica (in inglese `/en/download`), che propone il file giusto per il sistema di chi visita; tutte le release su https://github.com/16bitsrl/raffronto/releases/latest. Il job `publish` carica anche copie dei file con nomi fissi senza versione (`Raffronto-mac-arm64.dmg`, `Raffronto-mac-x64.dmg`, `Raffronto-windows-x64-setup.exe`, `Raffronto-windows-x64.msi`, `Raffronto-windows-arm64-setup.exe`, `Raffronto-linux-x64.AppImage`, `Raffronto-linux-x64.deb`, `Raffronto-linux-arm64.AppImage`, `Raffronto-linux-arm64.deb`), così la pagina punta sempre a `releases/latest/download/<nome>`; se ne manca uno la release non viene pubblicata.
 
-`.github/workflows/desktop.yml` (GitHub Actions, `tauri-apps/tauri-action@v1`) costruisce l'app su sei macchine:
+`.github/workflows/desktop.yml` (GitHub Actions, `tauri-apps/tauri-action@v1`) costruisce l'app per Windows e Linux; i file per Mac li prepara `npm run release` su un Mac:
 
 | Sistema | Macchina | File |
 | --- | --- | --- |
-| macOS Apple Silicon | `macos-latest`, `aarch64-apple-darwin` | `.dmg` |
-| macOS Intel | `macos-latest`, `x86_64-apple-darwin` | `.dmg` |
+| macOS Apple Silicon e Intel | il Mac di chi pubblica | `.dmg`, `.app.tar.gz` (aggiornamenti) |
 | Windows x64 | `windows-latest`, `x86_64-pc-windows-msvc` | `.msi`, `-setup.exe` (NSIS) |
 | Windows ARM64 | `windows-latest`, `aarch64-pc-windows-msvc` | solo `-setup.exe` (WiX non crea MSI per ARM64) |
 | Linux x64 | `ubuntu-22.04` | AppImage, `.deb` |
 | Linux ARM64 | `ubuntu-24.04-arm` | AppImage, `.deb` |
 
-- **Rilascio:** si aggiorna `version` in `src-tauri/tauri.conf.json` (e per ordine in `package.json` e `Cargo.toml`), poi si crea e si invia il tag: `git tag v0.2.0 && git push origin v0.2.0`. Il flusso controlla che il tag corrisponda alla versione, crea una release in bozza, ci carica i file di tutte le build e la pubblica solo se sono andate tutte bene.
+- **Rilascio:** si aggiorna `version` in `src-tauri/tauri.conf.json`, `package.json` e `Cargo.toml`, si aggiunge la sezione della versione in `CHANGELOG.md` (diventa il testo della release), si fa commit e push, poi dalla cartella `desktop/` `APPLE_API_KEY=<id> APPLE_API_ISSUER=<issuer> npm run release` (con `-- --dry-run` si ferma prima di toccare GitHub). Lo script compila, firma e notarizza i file per Mac, crea la release in bozza e invia il tag; GitHub aggiunge Windows e Linux, scrive `latest.json` e pubblica solo se c'è tutto.
 - **Prova senza rilascio:** Actions > Desktop > Run workflow. I file restano come artefatti dell'esecuzione (anche nei rilasci).
 - La pagina si genera dalla radice del repository (`scripts/build.mjs`, `src/`) con Node 22; pdf.js e i font vengono da `npm ci` nella radice, la CLI di Tauri da `npm ci` in `desktop/`.
 - Linux ARM64 è costruito su Ubuntu 24.04: l'AppImage richiede una glibc almeno di quella versione (per sistemi più vecchi si può passare a `ubuntu-22.04-arm`).
 
-### Firma (oggi non firmata)
+### Firma
 
-Oggi su macOS c'è solo la firma ad hoc (`APPLE_SIGNING_IDENTITY: "-"` nel flusso): l'app si apre con clic destro > Apri la prima volta, invece del messaggio "è danneggiata". Su Windows SmartScreen mostra l'avviso "editore sconosciuto". Per firmare, aggiungere questi segreti al repository (Settings > Secrets and variables > Actions) e togliere il commento alle righe corrispondenti nel passo `tauri-action`:
-
-- **macOS, firma** (certificato "Developer ID Application" dell'account Apple Developer): `APPLE_CERTIFICATE` (il `.p12` esportato dal Portachiavi, in base64), `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY` (per esempio `Developer ID Application: 16bit S.r.l. (TEAMID)`, al posto di `"-"`).
-- **macOS, notarizzazione**, una delle due: `APPLE_ID`, `APPLE_PASSWORD` (password specifica per l'app), `APPLE_TEAM_ID`; oppure una chiave API di App Store Connect: `APPLE_API_ISSUER`, `APPLE_API_KEY` e il file `.p8` scritto da un passo precedente in un percorso passato come `APPLE_API_KEY_PATH`.
-- **Windows:** con un certificato classico `.pfx`, segreti `WINDOWS_CERTIFICATE` (base64) e `WINDOWS_CERTIFICATE_PASSWORD`, un passo che lo importa nell'archivio certificati prima della build e `bundle.windows.certificateThumbprint` in `tauri.conf.json`; con Azure Trusted Signing (oggi la via più semplice) `bundle.windows.signCommand` e i segreti `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID`. Va fatto per entrambe le build Windows.
+- **macOS:** firmata con "Developer ID Application: 16bit Srl" e notarizzata da Apple, in locale con `npm run release`: il certificato resta nel portachiavi e la chiave Apple in `~/.appstoreconnect/private_keys`, mai nei segreti del repository.
+- **Windows:** non ancora firmata, SmartScreen mostra "editore sconosciuto". Per firmare: con un certificato classico `.pfx`, segreti `WINDOWS_CERTIFICATE` (base64) e `WINDOWS_CERTIFICATE_PASSWORD`, un passo che lo importa nell'archivio certificati prima della build e `bundle.windows.certificateThumbprint` in `tauri.conf.json`; con Azure Trusted Signing (oggi la via più semplice) `bundle.windows.signCommand` e i segreti `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID`. Va fatto per entrambe le build Windows.
 
 ## Windows e Linux
 
@@ -121,7 +128,6 @@ Non ancora provate a mano: il flusso le costruisce, ma l'uso vero (stampa, downl
 
 ## Passi futuri (non fatti)
 
-- **Firma e notarizzazione macOS, firma Windows:** il flusso è pronto, mancano certificati e segreti (vedi "Firma (oggi non firmata)").
-- **Aggiornamenti automatici** con il plugin updater di Tauri (richiede firma degli aggiornamenti e un indirizzo da cui scaricarli).
+- **Firma Windows:** mancano certificato e segreti (vedi "Firma").
 - **Scarica PDF migliore su macOS**: si potrebbe generare il PDF dal lato Rust (stampa di WebKit con orientamento scelto, o `createPDF`) invece del pannello di stampa, per avere il foglio orizzontale in "Affiancati".
 - **Salvataggio del Word con "Salva con nome"** (plugin dialog e fs) se si preferisce scegliere la cartella invece di Download.

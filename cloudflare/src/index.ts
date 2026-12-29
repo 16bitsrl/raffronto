@@ -168,6 +168,10 @@ const DOWNLOADS: Record<string, string> = {
 	"Raffronto-linux-arm64.AppImage": "application/vnd.appimage",
 	"Raffronto-linux-x64.deb": "application/vnd.debian.binary-package",
 	"Raffronto-linux-arm64.deb": "application/vnd.debian.binary-package",
+	// automatic updates of the installed apps: the latest version with its signatures, and the Mac files
+	"latest.json": "application/json",
+	"Raffronto-mac-arm64.app.tar.gz": "application/gzip",
+	"Raffronto-mac-x64.app.tar.gz": "application/gzip",
 };
 const DOWNLOAD_HEADERS = {
 	"X-Content-Type-Options": "nosniff",

@@ -68,6 +68,11 @@ const APP_STYLE = `
 .app .credit .end { margin: 0; justify-content: center; }
 .app .credit { font-size: 12px; color: var(--faint); }
 .app .credit .by img { height: 14px; }
+.app-update { position: fixed; left: 50%; bottom: 52px; translate: -50% 0; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 18px; white-space: nowrap; font-size: 13.5px; background: var(--chrome); border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 8px 30px -12px rgb(0 0 0 / .3); }
+@media (max-height: 720px) { .app-update { left: auto; right: 32px; bottom: auto; top: 100px; translate: none; } }
+.app-update[hidden], .app-update [hidden] { display: none; }
+.app-update span { padding-right: 8px; font-variant-numeric: tabular-nums; }
+.app-update .btn { height: 32px; font-size: 13.5px; }
 `;
 // runs in <head>: the classes are there before the first paint; the drag region is the top bar, minus
 // the controls in it that are not buttons (Tauri already leaves buttons, links and menu items alone)
@@ -88,7 +93,49 @@ const APP_SCRIPT = `
   check();
 })();
 `;
-patch('app look', /<\/head>/, `<style id="app-style">${APP_STYLE}</style>\n<script>${APP_SCRIPT}</script>\n</head>`);
+// Updates: at launch the app asks raffronto.app for the latest version (desktop/README.md, "Aggiornamenti") and, if there
+// is one, offers it on the start screen. Never over a comparison: the app restarts by itself only when no document is
+// open, otherwise the update waits, ready, for the next time the start screen is shown.
+const UPDATE_SCRIPT = `
+addEventListener('DOMContentLoaded', async () => {
+  const updater = window.__TAURI__?.updater;
+  const update = await updater?.check({ timeout: 15000 }).catch(e => { console.warn('update check: ' + e); return null; });
+  if (!update) return;
+  const landing = document.querySelector('#landing');
+  const box = document.createElement('div');
+  box.className = 'app-update';
+  box.setAttribute('role', 'status');
+  box.innerHTML = '<span></span><button class="btn later" type="button">Più tardi</button><button class="btn primary" type="button"></button>';
+  const [text, later, go] = box.children;
+  const show = (message, action, canWait = true) => { text.textContent = message; go.textContent = action ?? ''; go.hidden = !action; later.hidden = !canWait; };
+  const idle = () => !landing.hidden && !landing.querySelector('.drop.filled') && document.querySelector('#busy').hidden;
+  const failed = () => { show('Aggiornamento non riuscito.', 'Riprova'); go.onclick = download; };
+  const install = async () => {
+    show('Installo l’aggiornamento…', null, false);
+    try { await update.install(); await window.__TAURI__.process.relaunch(); } catch { failed(); }
+  };
+  const download = async () => {
+    let size = 0, got = 0;
+    show('Scarico l’aggiornamento…', null, false);
+    try {
+      await update.download(e => {
+        if (e.event === 'Started') size = e.data.contentLength ?? 0;
+        if (e.event !== 'Progress') return;
+        got += e.data.chunkLength;
+        if (size) text.textContent = 'Scarico l’aggiornamento… ' + Math.min(100, Math.round(got / size * 100)) + '%';
+      });
+    } catch { return failed(); }
+    if (idle()) return install();
+    show('L’aggiornamento è pronto.', 'Installa e riavvia');
+    go.onclick = install;
+  };
+  show('È disponibile Raffronto ' + update.version + '.', 'Aggiorna');
+  go.onclick = download;
+  later.onclick = () => { box.hidden = true; };
+  landing.append(box);
+});
+`;
+patch('app look', /<\/head>/, `<style id="app-style">${APP_STYLE}</style>\n<script>${APP_SCRIPT}${UPDATE_SCRIPT}</script>\n</head>`);
 
 // 4. Local files the page may reference (icons, manifest, service worker), copied when they exist; paths are
 // absolute, and the app serves dist/ as its root

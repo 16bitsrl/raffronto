@@ -1,11 +1,12 @@
-# Desktop app (Tauri 2, desktop/) for macOS, Windows and Linux.
-# - Push of a tag vX.Y.Z: builds every platform into a draft release, then publishes it once all builds pass.
-#   The tag must match "version" in desktop/src-tauri/tauri.conf.json.
+# Desktop app (Tauri 2, desktop/) for Windows and Linux; the Mac files are built, signed and notarized on a Mac by
+# desktop/scripts/release.mjs, which puts them in a draft release and pushes the tag.
+# - Push of a tag vX.Y.Z: builds Windows and Linux into that draft release, then publishes it once all builds pass and
+#   the Mac files are there. The tag must match "version" in desktop/src-tauri/tauri.conf.json.
 # - Manual run (workflow_dispatch): builds everything and keeps the installers as workflow artifacts, no release.
 # The page is generated from the repository root (scripts/build.mjs, src/) by desktop/scripts/prepare-web.mjs,
 # which Tauri runs before the build (beforeBuildCommand); pdf.js and the fonts come from the root package.json,
 # copied into the site by scripts/build.mjs (so the root needs its own npm ci).
-# Builds are unsigned for now: see desktop/README.md ("Build su GitHub") for the secrets that turn on signing.
+# Windows builds are unsigned for now: see desktop/README.md ("Build su GitHub") for the secrets that turn on signing.
 name: Desktop
 
 on:
@@ -59,14 +60,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: macOS (Apple Silicon)
-            runner: macos-latest
-            target: aarch64-apple-darwin
-            args: --target aarch64-apple-darwin
-          - name: macOS (Intel)
-            runner: macos-latest
-            target: x86_64-apple-darwin
-            args: --target x86_64-apple-darwin
           - name: Windows (x64)
             runner: windows-latest
             target: x86_64-pc-windows-msvc
@@ -121,25 +114,17 @@ jobs:
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # macOS: ad-hoc signature for now (the app opens with right click > Open instead of "damaged").
-          # With an Apple Developer ID, replace "-" with the secret and uncomment the lines below:
-          APPLE_SIGNING_IDENTITY: ${{ runner.os == 'macOS' && '-' || '' }}
-          # APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          # APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}                   # .p12 exported from Keychain, base64
-          # APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          # notarization, either with an Apple ID...
-          # APPLE_ID: ${{ secrets.APPLE_ID }}
-          # APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}                         # app-specific password
-          # APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          # ...or with an App Store Connect API key (APPLE_API_KEY_PATH must point to the .p8 written by an earlier step)
-          # APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
-          # APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          # signs the updates, so the installed apps accept them (not the Windows signature)
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
           # Windows signing is configured in tauri.conf.json (bundle.windows.signCommand or certificateThumbprint),
           # see desktop/README.md.
         with:
           projectPath: desktop
           tauriScript: npx tauri
-          args: ${{ matrix.args }}
+          args: ${{ matrix.args }} --config src-tauri/updater.conf.json
+          # latest.json is written by the publish job, with the addresses of our site
+          uploadUpdaterJson: false
           releaseId: ${{ needs.release.outputs.id }}
           uploadWorkflowArtifacts: true
           workflowArtifactNamePattern: '[name]_[version]_[platform]_[arch]_[bundle]'
@@ -152,6 +137,8 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+
       # copies of the installers under names without the version, so the site can link
       # https://github.com/16bitsrl/raffronto/releases/latest/download/<name> (src/download.mjs)
       - name: Add the installers with fixed names
@@ -161,6 +148,9 @@ jobs:
           fixed() {
             case "$1" in
               Raffronto-*) ;;
+              *.sig) base=$(fixed "${1%.sig}"); [ -z "$base" ] || echo "$base.sig" ;;
+              *_aarch64.app.tar.gz) echo Raffronto-mac-arm64.app.tar.gz ;;
+              *_x64.app.tar.gz) echo Raffronto-mac-x64.app.tar.gz ;;
               *_aarch64.dmg) echo Raffronto-mac-arm64.dmg ;;
               *_x64.dmg) echo Raffronto-mac-x64.dmg ;;
               *_x64-setup.exe) echo Raffronto-windows-x64-setup.exe ;;
@@ -179,11 +169,14 @@ jobs:
             [ -n "$to" ] || continue
             gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern "$name" --output "fixed/$to" --clobber
           done < assets.txt
-          for want in Raffronto-mac-arm64.dmg Raffronto-mac-x64.dmg Raffronto-windows-x64-setup.exe Raffronto-windows-x64.msi \
+          for want in Raffronto-mac-arm64.dmg Raffronto-mac-x64.dmg Raffronto-mac-arm64.app.tar.gz Raffronto-mac-x64.app.tar.gz Raffronto-windows-x64-setup.exe Raffronto-windows-x64.msi \
             Raffronto-windows-arm64-setup.exe Raffronto-linux-x64.AppImage Raffronto-linux-arm64.AppImage \
             Raffronto-linux-x64.deb Raffronto-linux-arm64.deb; do
             [ -f "fixed/$want" ] || { echo "::error::No installer for $want among: $(tr '\n' ' ' < assets.txt)"; exit 1; }
           done
+          # what the installed apps read to find this version; the signatures are inside it
+          node desktop/scripts/update-manifest.mjs "${GITHUB_REF_NAME#v}" fixed
+          rm fixed/*.sig
           gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber fixed/*
 
       - name: Publish the draft release

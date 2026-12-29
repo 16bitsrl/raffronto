@@ -32,15 +32,35 @@ fn debug_log(level: String, text: String) {
     eprintln!("[page {level}] {text}");
 }
 
+// Checks run while someone works on the same Mac: the app never comes to the front nor takes the keyboard.
+pub fn stay_in_background(app: &mut tauri::App) {
+    #[cfg(target_os = "macos")]
+    if std::env::var("RAFFRONTO_DEBUG_PORT").is_ok() {
+        app.set_activation_policy(tauri::ActivationPolicy::Prohibited);
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
+}
+
 pub fn attach(builder: Builder<Wry>) -> Builder<Wry> {
     builder
         .plugin(tauri::plugin::Builder::<Wry, ()>::new("debug-console").js_init_script(CONSOLE_BRIDGE.to_string()).build())
         .invoke_handler(tauri::generate_handler![debug_log])
         .setup(|app| {
             let Ok(port) = std::env::var("RAFFRONTO_DEBUG_PORT") else { return Ok(()) };
-            let listener = TcpListener::bind(("127.0.0.1", port.parse::<u16>()?))?;
+            let port = port.parse::<u16>()?;
             let handle = app.handle().clone();
+            if let Some(w) = handle.get_webview_window("main") {
+                w.set_always_on_bottom(true)?;
+            }
             std::thread::spawn(move || {
+                // after an update the old app may still hold the port for a moment
+                let listener = loop {
+                    match TcpListener::bind(("127.0.0.1", port)) {
+                        Ok(listener) => break listener,
+                        Err(_) => std::thread::sleep(std::time::Duration::from_millis(100)),
+                    }
+                };
                 for stream in listener.incoming().flatten() {
                     let mut script = String::new();
                     let mut stream = stream;
