@@ -34,6 +34,7 @@
     "shortDescription": "Confronta due versioni di un documento Word o PDF",
     "longDescription": "Confronta due versioni di un documento Word o PDF e vedi affiancate tutte le differenze, pagina per pagina. I file restano sul tuo computer.",
     "copyright": "© 2026 16bit",
+    "resources": { "gen/THIRD-PARTY-LICENSES.txt": "THIRD-PARTY-LICENSES.txt" },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

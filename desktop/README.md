@@ -70,7 +70,11 @@ Provato il 30/10/2026 su macOS 26.7 (Apple Silicon), app di sviluppo e app di re
 
 ### Perché la condivisione è nascosta
 
-Nell'app non c'è `share.php`, e puntare a `https://tools.16bit.cloud/raffronto/share.php` non basta: la pagina dell'app ha un'altra origine (`tauri://localhost`), quindi il browser integrato manda prima una richiesta di controllo (CORS) a cui `share.php` oggi risponde 405, e il caricamento fallisce. Inoltre il link creato punterebbe all'app (`tauri://localhost/#s=…`) e non al sito, e chi lo riceve lo apre comunque nel browser. Per abilitarla servirebbero: intestazioni CORS e risposta a `OPTIONS` in `share.php` (oppure le richieste fatte dal lato Rust con il plugin http di Tauri), e la base del link fissata al sito. Rimandato finché non serve davvero.
+Il link creato punterebbe all'app (`tauri://localhost/#s=…`) e non al sito, e chi lo riceve lo apre comunque nel browser. L'API del sito (`cloudflare/src/index.ts`) accetta già richieste da un'altra origine: per abilitare la condivisione resterebbe da indicare nell'app l'indirizzo dell'API e fissare al sito la base del link. Rimandato finché non serve davvero.
+
+## Avvisi di licenza
+
+L'app include `THIRD-PARTY-LICENSES.txt` (su macOS in `Raffronto.app/Contents/Resources/`) con le licenze delle librerie Rust, di pdf.js e dei caratteri. Lo genera `scripts/licenses.mjs`, chiamato da `prepare-web.mjs` a ogni build, per la piattaforma che si sta costruendo; se una libreria non ha un testo di licenza la build si ferma. Test: `../tests/licenses.sh [app costruita]`.
 
 ## Prova automatica
 

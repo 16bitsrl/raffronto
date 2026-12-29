@@ -13,5 +13,5 @@ Diff tracker di documenti .docx e .pdf in una sola pagina HTML, tutto client-sid
 - Marketing: anteprima dei link (`src/social.png`, `src/social-en.png`, sorgente in `brand/social/`), `robots.txt`, `sitemap.xml`, statistiche Umami (mai la parte dopo `#`); test in `tests/marketing.sh` (chiamato da `e2e.sh`); vedi docs.
 - App desktop (Tauri 2) in `desktop/`: usa la home italiana generata (`site/index.html`) con pdf.js e font inclusi; vedi `desktop/README.md`.
 - Marchio in `brand/` (direzione scelta: `brand/logo/01-fogli-nastro/`, indicazioni in `brand/README.md`).
-- Open source con licenza MIT (`LICENSE`, titolare 16bit Srl; i componenti di terzi mantengono la loro, elencati in `README.md`): link al codice in ogni piè di pagina e nella pagina di download; test in `tests/open-source.sh`.
+- Open source con licenza MIT (`LICENSE`, titolare 16bit Srl; i componenti di terzi mantengono la loro, elencati in `README.md`): link al codice in ogni piè di pagina e nella pagina di download; test in `tests/open-source.sh`. Avvisi delle librerie nell'app desktop: `desktop/scripts/licenses.mjs`, test in `tests/licenses.sh`.
 - Repository pubblico https://github.com/16bitsrl/raffronto. La cartella `docs/` non va mai committata (decisione del 30/10/2026: resta privata, è nel `.gitignore`), e nemmeno `deploy.php`.

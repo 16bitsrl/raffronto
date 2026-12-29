@@ -30,8 +30,7 @@ mkdirSync(dist, { recursive: true });
 // of the root package.json into site/vendor and site/fonts), so the app takes the same files at the same addresses
 for (const dir of ['vendor', 'fonts']) cpSync(join(site, dir), join(dist, dir), { recursive: true });
 
-// 2. Share by link: hidden. share.php is not in the app, and the online one does not accept requests
-// from the app (other origin, no CORS); the receiver would need the web page anyway.
+// 2. Share by link: hidden, the receiver would need the web page anyway (see README.md).
 patch('share button', /const canShare = \(\) => /, 'const canShare = () => false && ');
 patch('privacy note', /I documenti restano sul tuo computer, a meno che tu non scelga di condividerli\./, 'I documenti restano sul tuo computer.');
 
@@ -110,4 +109,6 @@ if (left.length) {
   console.error('prepare-web: network URLs still in index.html or fonts.css; the app must work offline:\n  ' + left.join('\n  '));
   process.exit(1);
 }
+// 5. Notices of the third-party parts, bundled with the app
+execFileSync(process.execPath, [join(desktop, 'scripts/licenses.mjs')], { stdio: 'inherit' });
 console.log('prepare-web: dist ready (pdf.js and fonts bundled, share hidden).');
