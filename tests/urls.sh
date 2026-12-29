@@ -10,7 +10,7 @@ ROOT=${0:A:h:h}
 URL=${URL:-http://diff-tracker.test/}
 BASE=${URL%/}
 S="raff-urls-$(LC_ALL=C tr -dc 'a-z0-9' </dev/urandom | head -c 6)"
-PAGES=(/ /avvocati /notai /gare-e-appalti /traduttori /privacy /termini /scarica /en /en/lawyers /en/notaries /en/tenders /en/translators /en/privacy /en/terms /en/download)
+PAGES=(/ /avvocati /notai /gare-e-appalti /traduttori /confronta-pdf /confronta-word /confronta-word-e-pdf /modifiche-senza-revisioni /privacy /termini /scarica /en /en/lawyers /en/notaries /en/tenders /en/translators /en/compare-pdf /en/compare-word /en/compare-word-and-pdf /en/changes-without-track-changes /en/privacy /en/terms /en/download)
 fail=0
 playwright-cli -s=$S open $URL >/dev/null
 run() { # name js-returning-'ok'
