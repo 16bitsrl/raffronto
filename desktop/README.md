@@ -21,7 +21,7 @@ npm run icons            # rigenera le icone dal marchio
 node scripts/check-app.mjs [--print]   # prova l'app di sviluppo sui documenti di tests/fixtures
 ```
 
-Risultato di `npm run build` su macOS (Apple Silicon): `src-tauri/target/release/bundle/macos/Raffronto.app` (circa 9 MB) e `bundle/dmg/Raffronto_0.1.0_aarch64.dmg` (circa 3,5 MB). Per un'app Intel: `npx tauri build --target x86_64-apple-darwin`; per una universale: `rustup target add x86_64-apple-darwin` e `npx tauri build --target universal-apple-darwin`.
+Risultato di `npm run build` su macOS (Apple Silicon): `src-tauri/target/release/bundle/macos/Raffronto.app` (circa 9 MB) e `bundle/dmg/Raffronto_0.1.1_aarch64.dmg` (circa 3,5 MB). Per un'app Intel: `npx tauri build --target x86_64-apple-darwin`; per una universale: `rustup target add x86_64-apple-darwin` e `npx tauri build --target universal-apple-darwin`.
 
 ## Come si aggiorna la pagina
 
