@@ -2,6 +2,7 @@
   "name": "raffronto-desktop",
   "private": true,
   "version": "0.1.0",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "prepare-web": "node scripts/prepare-web.mjs",

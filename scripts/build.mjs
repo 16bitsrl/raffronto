@@ -15,6 +15,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const src = join(root, 'src'), out = join(root, 'site');
 const ORIGIN = 'https://raffronto.app';
 const LANGS = ['it', 'en'];
+const SOURCE = '<a href="https://github.com/16bitsrl/raffronto">Open source</a>'; // in every footer
 
 const template = readFileSync(join(src, 'index.html'), 'utf8');
 
@@ -78,7 +79,7 @@ function render(page, lang) {
     sections, professions: nav,
     langHint: `<a href="${page[o].path}" hreflang="${o}" lang="${o}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>${languages[o].hint}<span class="go" aria-hidden="true">→</span></a>`,
     langSwitch: `<a href="${page[o].path}" hreflang="${o}" lang="${o}">${languages[o].name}</a>`,
-    legal: [download, ...legal].map(d => `<a href="${d[lang].path}">${d[lang].link}</a>`).join(' '),
+    legal: [...[download, ...legal].map(d => `<a href="${d[lang].path}">${d[lang].link}</a>`), SOURCE].join(' '),
     download: download[lang].path,
   };
   let html = template.replace(/\{\{@(\w+)\}\}/g, (m, k) => {
@@ -117,7 +118,7 @@ for (const doc of docs) for (const lang of LANGS) {
     head: d.head ?? '', h1: d.title, body: d.body,
     intro: d.lede ? `<p class="lede">${d.lede}</p>` : `<p class="updated">${ui.updated} ${d.updated}</p>`,
     footer: [`<a href="${pages[0][lang].path}">${ui.home}</a>`,
-      ...docs.filter(x => x !== doc).map(x => `<a href="${x[lang].path}">${x[lang].link}</a>`),
+      ...docs.filter(x => x !== doc).map(x => `<a href="${x[lang].path}">${x[lang].link}</a>`), SOURCE,
       `<a class="end" href="${doc[o].path}" hreflang="${o}" lang="${o}">${languages[o].name}</a>`].join('\n'),
   };
   const html = legalTemplate.replace(/\{\{@(\w+)\}\}/g, (m, k) => {

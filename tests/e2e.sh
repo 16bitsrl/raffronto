@@ -97,6 +97,8 @@ URL=$URL zsh ${0:A:h}/pages.sh || fail=1
 URL=$URL zsh ${0:A:h}/english.sh || fail=1
 # privacy policy and terms of use, linked from the footer: see tests/legal.sh
 URL=$URL zsh ${0:A:h}/legal.sh || fail=1
+# open source: link to the code in every footer and on the download page: see tests/open-source.sh
+URL=$URL zsh ${0:A:h}/open-source.sh || fail=1
 # page addresses without a trailing slash, and the redirect from the old ones: see tests/urls.sh
 URL=$URL zsh ${0:A:h}/urls.sh || fail=1
 # no third party gets the visitor's address (fonts, pdf.js and app downloads from the site itself): see tests/privacy-network.sh

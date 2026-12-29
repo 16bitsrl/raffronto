@@ -42,7 +42,7 @@ patch('language hint', /<div class="lang-hint"[^]*?<\/span><\/div>\n/, '');
 patch('download button', /  <a class="btn get-app site-only" id="getApp"[^\n]*\n/, '');
 patch('pages for each profession', /<nav class="for"[^]*?<\/nav>/, '');
 patch('language switch', /<a href="\/en" hreflang="en" lang="en">English<\/a> /, '');
-patch('desktop app, privacy and terms', /<a href="\/scarica">App per computer<\/a> <a href="\/privacy">Privacy<\/a> <a href="\/termini">Termini<\/a> /, '');
+patch('desktop app, privacy, terms and source code', /<a href="\/scarica">App per computer<\/a> <a href="\/privacy">Privacy<\/a> <a href="\/termini">Termini<\/a> <a href="https:\/\/github\.com\/16bitsrl\/raffronto">Open source<\/a> /, '');
 patch('16bit credit', /<a class="by" href="https:\/\/16bit\.it\/">([^]*?)<\/a>/, '<span class="by">$1</span>');
 
 // 3b. App look: a quiet start screen (short title and hint instead of the marketing hero, no site sections,
@@ -103,8 +103,8 @@ for (const [, ref] of html.matchAll(/(?:href|src)="(?!https?:|data:|#|\/\/)([^"?
 writeFileSync(join(dist, 'index.html'), html);
 
 // whatever still points to the network stops the build (XML namespaces are just names, the 16bit and raffronto.app
-// addresses are plain text or metadata)
-const ignored = /^https?:\/\/(schemas\.openxmlformats\.org|schemas\.microsoft\.com|purl\.org|www\.w3\.org|ns\.adobe\.com|tools\.16bit\.cloud|schema\.org|raffronto\.app|16bit\.it)/;
+// addresses are plain text or metadata, the repository is a link in the site-only questions, hidden in the app)
+const ignored = /^https?:\/\/(schemas\.openxmlformats\.org|schemas\.microsoft\.com|purl\.org|www\.w3\.org|ns\.adobe\.com|tools\.16bit\.cloud|schema\.org|raffronto\.app|16bit\.it|github\.com\/16bitsrl\/raffronto)/;
 const left = [...new Set((html + readFileSync(join(dist, 'fonts/fonts.css'), 'utf8')).match(/https?:\/\/[^\s"'`)<>]+/g) ?? [])].filter(u => !ignored.test(u));
 if (left.length) {
   console.error('prepare-web: network URLs still in index.html or fonts.css; the app must work offline:\n  ' + left.join('\n  '));

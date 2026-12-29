@@ -1,6 +1,7 @@
 {
   "name": "raffronto-site",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Builds the website (scripts/build.mjs); pdf.js and the fonts are copied from these packages into site/.",
   "scripts": {

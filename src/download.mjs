@@ -2,11 +2,12 @@
 // privacy policy) and writes site/<path>/index.html; `link` is the label in the footers. Files are the ones of the latest
 // GitHub release, under the fixed names uploaded by .github/workflows/desktop.yml (publish job), but the links point
 // to /download/<name> on the site: the Worker (cloudflare/src/index.ts) fetches them from GitHub, so GitHub never
-// receives the visitor's address. Only "what's new" links to the release page on GitHub.
+// receives the visitor's address. Only "what's new" and the source code link to GitHub.
 // The script below picks the visitor's system and shows its block (.pick[data-for]) and note (.first-run [data-for]);
 // without it, or on phones, tablets and unknown systems, the list of all versions does the job.
 
-const RELEASES = 'https://github.com/16bitsrl/raffronto/releases';
+const REPO = 'https://github.com/16bitsrl/raffronto';
+const RELEASES = `${REPO}/releases`;
 const file = name => `/download/Raffronto-${name}`;
 
 // every file, by system: key, file name, label per language
@@ -58,6 +59,7 @@ const ui = {
     },
     all: 'Tutte le versioni',
     notesLink: 'Novità e versioni precedenti',
+    source: `Raffronto è open source: <a href="${REPO}">il codice è su GitHub</a>, chiunque può vedere come funziona.`,
   },
   en: {
     path: '/en/download', link: 'Desktop app',
@@ -76,6 +78,7 @@ const ui = {
     },
     all: 'All versions',
     notesLink: 'What’s new and earlier versions',
+    source: `Raffronto is open source: <a href="${REPO}">the code is on GitHub</a>, so anyone can see how it works.`,
   },
 };
 
@@ -102,6 +105,7 @@ ${Object.keys(systems).map(os => `<p data-for="${os}"><b>${systems[os]}.</b> ${t
 ${Object.entries(files).map(([os, list]) => `<h3>${systems[os]}</h3>
 <ul>${list.map(([, f, l]) => `<li><a href="${file(f)}">${l[lang]}</a> <span>Raffronto-${f}</span></li>`).join('')}</ul>`).join('\n')}
 <p class="releases"><a href="${RELEASES}/latest">${t.notesLink}</a></p>
+<p>${t.source}</p>
 </section>
 <script>${SCRIPT}</script>`;
 }

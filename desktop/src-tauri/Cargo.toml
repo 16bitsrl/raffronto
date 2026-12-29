@@ -3,6 +3,7 @@ name = "raffronto"
 version = "0.1.0"
 description = "Raffronto: confronta due versioni di un documento Word o PDF"
 edition = "2021"
+license = "MIT"
 
 [lib]
 name = "raffronto_lib"
